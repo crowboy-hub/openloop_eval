@@ -1,0 +1,27 @@
+{
+  "cameras": [
+    {
+      "name": "wrist_view",
+      "type": "realsense",
+      "serial_number": "TODO_REPLACE_WRIST_SERIAL",
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "enable_depth": true,
+      "enable_color": true,
+      "align_depth_to_color": true
+    },
+    {
+      "name": "front_view",
+      "type": "realsense",
+      "serial_number": "TODO_REPLACE_FRONT_SERIAL",
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "enable_depth": true,
+      "enable_color": true,
+      "align_depth_to_color": true
+    }
+  ]
+}
+

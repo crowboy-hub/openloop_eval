@@ -1,0 +1,41 @@
+sequenceDiagram
+    autonumber
+    participant M as Main Thread(控制循环)
+    participant S as SharedState(Acur,Ocur,t,lock/cond)
+    participant W as Worker Thread(推理循环)
+    participant R as Remote Policy Server(TCP)
+
+    Note over M,R: 初始化阶段
+    M->>R: client.connect()
+    M->>M: build_obs(step=0)
+    M->>R: infer(initial_obs, rtc_enabled=false, old_chunk=None, d=dinit, s=0)
+    R-->>M: ainit(new chunk actions14)
+    M->>S: S.Acur=ainit, S.Ocur=initial_obs, S.t=0
+    M->>W: start worker thread
+
+    loop 每个控制tick(step=1..N-1)
+        M->>M: onext=build_obs(states, videos, step)
+        M->>S: get_action(onext): t+=1, Ocur=onext, notify_all()
+        S-->>M: 返回 action=Acur[idx], action_idx, t_cur
+        M->>M: 记录 executed_actions / chunk_indices / executed_indices
+        Note over M: 开环：只“取动作并记录”，不驱动真机
+    end
+
+    loop Worker等待并触发推理
+        W->>S: wait until (Ocur!=None and t>=smin)
+        S-->>W: 读取 t_start,s,d=max(delay_q),ocur,aprev=Acur
+        W->>R: infer(ocur, rtc_enabled=(mode==rtc), old_chunk=aprev, d, s)
+        R-->>W: anew(new chunk actions14)
+        W->>S: 更新 S.Acur=anew
+        alt mode=rtc
+            W->>S: S.t = max(0, S.t - s)
+        else mode=baseline
+            W->>S: S.t = 0
+        end
+        W->>W: 记录 inference_sec,s,d,new_chunk_len
+        W->>W: delay_q.append(round(inference_sec/control_dt))
+    end
+
+    Note over M: 结束后聚合：executed_arr vs gt_arr
+    M->>M: 写 JSON(记录/指标)
+    M->>M: 画 14维 GT vs Executed 曲线并保存 PNG
